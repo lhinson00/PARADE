@@ -117,6 +117,17 @@ textarea.field{height:auto;min-height:70px;padding:10px 12px;font-size:16px}
 .bignext .who{font-size:19px;font-weight:600;opacity:.95;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .bignext:active{transform:scale(.98);background:#4f7d1a}
 .rm .err{margin:4px 12px 0;color:#f09595;min-height:0;font-size:13px;flex:none}
+.rm .rm-now{flex:0 1 auto;padding:10px 14px}
+.rm .rm-now .n{font-size:40px}
+.rm .rm-now .nm{font-size:21px;-webkit-line-clamp:2}
+.rm .bignext{flex:1 1 0;min-height:110px;margin:8px 12px 6px}
+.rm .bignext .big{font-size:44px}
+.rm-coming{flex:none;padding:0 12px 10px}
+.rm-coming-head{font-size:12px;font-weight:800;letter-spacing:.1em;color:#a9a79e;padding:4px 2px}
+.rm-coming .crow{min-height:46px;padding:4px 0;gap:6px}
+.rm-coming .crow .nm{font-size:16px}
+.rm-coming .ib{height:40px;min-width:42px;font-size:19px}
+.rm-coming .ib.upnext{background:#639922;border-color:#639922;color:#fff;font-size:13px;font-weight:700;padding:0 8px}
 .rm-sheet{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:30;padding-bottom:30px}
 .rm-sheet .crow{min-height:56px;gap:6px}
 .rm-sheet .crow .nm{font-size:16px}
@@ -483,7 +494,8 @@ function showControl() {
     '<div class="rm-head"><button id="prevbtn">Back</button><span class="conn wait">Connecting</span><button id="morebtn">Lineup</button></div>' +
     '<div class="rm-now" id="ctl-now"></div>' +
     '<div class="err" id="ctlerr"></div>' +
-    '<button class="next bignext" id="nextbtn"></button></div>' +
+    '<button class="next bignext" id="nextbtn"></button>' +
+    '<div class="rm-coming" id="coming"></div></div>' +
     '<div class="rm-sheet hidden" id="sheet"><div class="rm-sheet-head"><b>Lineup</b><button id="closesheet">Done</button></div>' +
     '<div style="font-size:13px;color:#a9a79e;padding:8px 16px 0">Arrows slide an entry one spot. Up next puts it right after the one on the TV.</div>' +
     '<div class="ctl-list" id="ctl-list"></div><button class="reset" id="resetbtn">Reset (clear all entries)</button></div>';
@@ -567,13 +579,25 @@ function renderControl() {
   document.getElementById("prevbtn").style.opacity = idx > 0 ? "1" : "0.35";
   const box = document.getElementById("ctl-list");
   box.innerHTML = "";
-  list.forEach(function (e, i) {
+  list.forEach(function (e, i) { box.appendChild(buildRow(e, i, idx, true)); });
+  const coming = document.getElementById("coming");
+  if (coming) {
+    coming.innerHTML = "";
+    const up = list.slice(idx + 1, idx + 5);
+    const head = document.createElement("div");
+    head.className = "rm-coming-head";
+    head.textContent = up.length ? "COMING UP" : "COMING UP: waiting for check-in";
+    coming.appendChild(head);
+    up.forEach(function (e, k) { coming.appendChild(buildRow(e, idx + 1 + k, idx, false)); });
+  }
+}
+function buildRow(e, i, idx, withId) {
     const row = document.createElement("div");
     row.className = "crow" + (i === idx ? " cur" : idx >= 0 && i < idx ? " done" : "");
     const nm = document.createElement("span");
     nm.className = "nm";
-    nm.textContent = "#" + e.entry_no + " " + e.name + " · " + e.category;
-    row.id = "row-" + e.id;
+    nm.textContent = "#" + e.entry_no + " " + e.name + (withId ? " · " + e.category : "");
+    if (withId) row.id = "row-" + e.id;
     if (i === idx) {
       const tag = document.createElement("span");
       tag.className = "ontv";
@@ -597,8 +621,7 @@ function renderControl() {
         row.appendChild(tag);
       }
     }
-    box.appendChild(row);
-  });
+    return row;
 }
 async function makeNext(id) {
   const pin = await ensurePin();
