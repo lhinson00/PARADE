@@ -56,6 +56,9 @@ textarea.field{height:auto;min-height:70px;padding:10px 12px;font-size:16px}
 .catbtn.c-Civic{background:#e1f5ee;color:#085041}
 .catbtn.c-CivicYouth{background:#faece7;color:#712b13}
 .catbtn.sel{border-color:#1b1b1a}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 14px}
+.chip{height:40px;padding:0 14px;border-radius:20px;border:1px solid #cfcdc4;background:#fff;color:#1b1b1a;font-size:15px}
+.chip.on{background:#1b1b1a;border-color:#1b1b1a;color:#fff}
 .save{width:100%;height:60px;border:none;border-radius:12px;background:#1b1b1a;color:#fff;font-size:19px;font-weight:700}
 .save:active{transform:scale(.99)}
 .err{color:#a32d2d;font-size:14px;min-height:20px;margin:6px 0}
@@ -171,7 +174,8 @@ const CONFIG = {
   title: "2026 Lewis County Christmas Parade",
   theme: "A Coat of Many Colors Christmas",
   host: "Hosted by South Central Area Fair",
-  categories: ["Religious", "Commercial", "Civic", "Civic Youth"]
+  categories: ["Religious", "Commercial", "Civic", "Civic Youth"],
+  noteOptions: ["Santa on board", "Throwing candy", "Live music", "Choir singing", "Walking group", "Dancers", "Horses", "Tractor", "Fire truck", "Classic car", "Lighted float", "First year in parade"]
 };
 
 const sb = window.supabase.createClient(CONFIG.supabaseUrl, CONFIG.supabaseKey);
@@ -294,7 +298,8 @@ function showCheckin() {
     '<div id="toast"></div><div id="queuebox"></div>' +
     '<div class="ci-body" style="margin-top:14px"><label class="lbl" for="nm">Group name</label><input id="nm" class="field" autocomplete="off" placeholder="Lewis Co. 4-H Club">' +
     '<div class="lbl">Category</div><div class="cats" id="cats"></div>' +
-    '<label class="lbl" for="nt">Note for announcers (optional)</label><textarea id="nt" class="field" rows="2" placeholder="Santa riding on top, 20 kids walking"></textarea>' +
+    '<label class="lbl" for="nt">Note for announcers (optional)</label><textarea id="nt" class="field" rows="2" placeholder="Tap below or type a note"></textarea>' +
+    '<div class="chips" id="chips"></div>' +
     '<div class="err" id="cierr"></div><button class="save" id="savebtn">Save entry</button></div>' +
     '<div class="recent"><div class="muted" style="font-size:13px;margin-bottom:4px">Just checked in</div><div id="recent"></div></div></div>' +
     '<div id="modalhost"></div>';
@@ -307,12 +312,36 @@ function showCheckin() {
     b.onclick = function () { ciCat = c; drawCats(); clearErr(); };
     cats.appendChild(b);
   });
+  const chips = document.getElementById("chips");
+  CONFIG.noteOptions.forEach(function (o) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "chip";
+    b.textContent = o;
+    b.onclick = function () { toggleNote(o); };
+    chips.appendChild(b);
+  });
+  document.getElementById("nt").addEventListener("input", drawChips);
   document.getElementById("nm").addEventListener("input", clearErr);
   document.getElementById("savebtn").onclick = saveEntry;
   renderFn = renderCheckin;
   drawCats();
   renderCheckin();
   flushQueue();
+}
+function noteParts() {
+  return document.getElementById("nt").value.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
+}
+function toggleNote(o) {
+  const parts = noteParts();
+  const i = parts.findIndex(function (x) { return x.toLowerCase() === o.toLowerCase(); });
+  if (i >= 0) parts.splice(i, 1); else parts.push(o);
+  document.getElementById("nt").value = parts.join(", ");
+  drawChips();
+}
+function drawChips() {
+  const have = noteParts().map(function (x) { return x.toLowerCase(); });
+  document.querySelectorAll(".chip").forEach(function (b) { b.classList.toggle("on", have.indexOf(b.textContent.toLowerCase()) >= 0); });
 }
 function clearErr() { const e = document.getElementById("cierr"); if (e) e.textContent = ""; }
 function drawCats() {
@@ -355,6 +384,7 @@ function saveEntry() {
   setQueue(q);
   document.getElementById("nm").value = "";
   document.getElementById("nt").value = "";
+  drawChips();
   ciCat = null;
   drawCats();
   lastSaved = null;
