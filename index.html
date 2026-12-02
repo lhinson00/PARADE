@@ -105,6 +105,12 @@ textarea.field{height:auto;min-height:70px;padding:10px 12px;font-size:16px}
 .ctl-btns button{height:76px;border-radius:14px;font-size:22px;font-weight:800;border:none}
 .prev{background:#2c2c2a;color:var(--text)}
 .next{background:#639922;color:#fff}
+.bignext{width:100%;height:38vh;min-height:180px;border:none;border-radius:18px;font-size:48px;font-weight:900;letter-spacing:.05em}
+.bignext:active{transform:scale(.98);background:#4f7d1a}
+.ctl-now .nx{font-size:18px;color:#d3d1c7;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.ctl-more{margin:22px 16px 0;color:var(--muted)}
+.ctl-more summary{font-size:15px;padding:10px 0;cursor:pointer}
+.ctl-more .ctl-list,.ctl-more .reset{padding:0;margin-left:0;margin-right:0;width:100%}
 .ctl-list{padding:0 16px}
 .crow{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
 .crow.cur{background:#2a2414}
@@ -229,7 +235,7 @@ function showHome() {
   app.innerHTML = STRIPE + '<div class="center"><h1>' + esc(CONFIG.title) + "</h1><p>" + esc(CONFIG.theme) + " &middot; " + esc(CONFIG.host) + "</p>" +
     '<a class="bigbtn" href="?view=checkin">Check-in<small>Phones at the lineup spot</small></a>' +
     '<a class="bigbtn" href="?view=tv">Announcer TV<small>Big screen at the announcer stand</small></a>' +
-    '<a class="bigbtn" href="?view=control">Parade control<small>Advance who is passing now</small></a></div>';
+    '<a class="bigbtn" href="?view=remote">TV remote<small>Phone that taps Next for each call-out</small></a></div>';
 }
 
 /* ---------- check-in ---------- */
@@ -456,10 +462,14 @@ window.addEventListener("resize", fitName);
 function showControl() {
   document.body.className = "";
   document.title = "Control - " + CONFIG.title;
-  app.innerHTML = STRIPE + '<div class="ctl"><div class="ci-head"><b>Parade control</b><span class="conn wait">Connecting</span></div>' +
-    '<div class="ctl-now" id="ctl-now"></div><div class="ctl-btns"><button class="prev" id="prevbtn">Back</button><button class="next" id="nextbtn">Next</button></div>' +
-    '<div class="err" id="ctlerr" style="margin:0 16px;color:#f09595"></div>' +
-    '<div class="ctl-list" id="ctl-list"></div><button class="reset" id="resetbtn">Clear all entries (testing only)</button></div>';
+  document.title = "TV remote - " + CONFIG.title;
+  app.innerHTML = STRIPE + '<div class="ctl"><div class="ci-head"><b>TV remote</b><span class="conn wait">Connecting</span></div>' +
+    '<div class="ctl-now" id="ctl-now"></div>' +
+    '<div style="margin:0 16px 12px"><button class="next bignext" id="nextbtn">NEXT</button></div>' +
+    '<div style="margin:0 16px"><button class="prev" id="prevbtn" style="width:100%;height:56px;border-radius:12px;border:none;font-size:18px;font-weight:700">Back</button></div>' +
+    '<div class="err" id="ctlerr" style="margin:8px 16px 0;color:#f09595"></div>' +
+    '<details class="ctl-more"><summary>Full lineup, reorder, reset</summary>' +
+    '<div class="ctl-list" id="ctl-list"></div><button class="reset" id="resetbtn">Reset (clear all entries)</button></details></div>';
   document.getElementById("nextbtn").onclick = function () { step(1); };
   document.getElementById("prevbtn").onclick = function () { step(-1); };
   document.getElementById("resetbtn").onclick = resetAll;
@@ -523,9 +533,12 @@ function renderControl() {
   const cur = idx >= 0 ? list[idx] : null;
   const nx = list[idx + 1];
   document.getElementById("ctl-now").innerHTML = cur
-    ? '<div style="font-size:12px;color:#97c459">NOW PASSING</div><div class="n">#' + esc(cur.entry_no) + '</div><div class="nm">' + esc(cur.name) + "</div>" +
-      '<div style="font-size:14px;color:#a9a79e;margin-top:6px">Next: ' + (nx ? "#" + esc(nx.entry_no) + " " + esc(nx.name) : "end of lineup") + "</div>"
+    ? '<div style="font-size:12px;color:#97c459">ON TV NOW</div><div class="n">#' + esc(cur.entry_no) + '</div><div class="nm">' + esc(cur.name) + "</div>" +
+      '<div class="nx">Next: ' + (nx ? "#" + esc(nx.entry_no) + " " + esc(nx.name) : '<span style="color:#a9a79e">waiting for next check-in</span>') + "</div>"
     : '<div style="font-size:12px;color:#fac775">WAITING</div><div class="nm">No entries checked in yet.</div>';
+  const nb = document.getElementById("nextbtn");
+  nb.style.opacity = nx ? "1" : "0.35";
+  document.getElementById("prevbtn").style.visibility = idx > 0 ? "visible" : "hidden";
   const box = document.getElementById("ctl-list");
   box.innerHTML = "";
   list.forEach(function (e, i) {
@@ -552,7 +565,7 @@ async function move(id, d) {
 
 /* ---------- boot ---------- */
 if (view === "checkin") { requirePin(function () { showCheckin(); startSync(); }); }
-else if (view === "control") { requirePin(function () { showControl(); startSync(); }); }
+else if (view === "control" || view === "remote") { requirePin(function () { showControl(); startSync(); }); }
 else if (view === "tv") { showTV(); startSync(); }
 else { showHome(); }
 </script>
