@@ -240,7 +240,6 @@ function showCheckin() {
     '<div id="toast"></div><div id="queuebox"></div>' +
     '<div class="ci-body" style="margin-top:14px"><label class="lbl" for="nm">Group name</label><input id="nm" class="field" autocomplete="off" placeholder="Lewis Co. 4-H Club">' +
     '<div class="lbl">Category</div><div class="cats" id="cats"></div>' +
-    '<label class="lbl" for="nt">Note for announcers (optional)</label><textarea id="nt" class="field" rows="2" placeholder="Santa riding on top, 20 kids walking"></textarea>' +
     '<div class="err" id="cierr"></div><button class="save" id="savebtn">Save entry</button></div>' +
     '<div class="recent"><div class="muted" style="font-size:13px;margin-bottom:4px">Just checked in</div><div id="recent"></div></div></div>' +
     '<div id="modalhost"></div>';
@@ -292,7 +291,7 @@ function renderCheckin() {
 }
 function saveEntry() {
   const nm = document.getElementById("nm").value.trim();
-  const nt = document.getElementById("nt").value.trim();
+  const nt = "";
   const err = document.getElementById("cierr");
   if (!nm) { err.textContent = "Enter the group name first."; return; }
   if (!ciCat) { err.textContent = "Pick a category first."; return; }
@@ -300,7 +299,6 @@ function saveEntry() {
   q.push({ client_id: uuid(), name: nm, category: ciCat, note: nt });
   setQueue(q);
   document.getElementById("nm").value = "";
-  document.getElementById("nt").value = "";
   ciCat = null;
   drawCats();
   lastSaved = null;
@@ -338,12 +336,10 @@ function openEdit(e) {
   host.innerHTML = '<div class="modal"><div class="sheet"><h3>Edit #' + esc(e.entry_no) + '</h3>' +
     '<label class="lbl">Group name</label><input id="ed-nm" class="field">' +
     '<div class="lbl">Category</div><div class="cats" id="ed-cats"></div>' +
-    '<label class="lbl">Note for announcers</label><textarea id="ed-nt" class="field" rows="2"></textarea>' +
     '<div class="err" id="ed-err"></div>' +
     '<div class="btnrow" style="margin-bottom:10px"><button class="btn-ghost" id="ed-cancel">Cancel</button><button class="btn-dark" id="ed-save">Save changes</button></div>' +
     '<button class="btn-danger" id="ed-del" style="width:100%;height:46px;border-radius:10px">Remove entry</button></div></div>';
   document.getElementById("ed-nm").value = e.name;
-  document.getElementById("ed-nt").value = e.note || "";
   const ec = document.getElementById("ed-cats");
   function draw() { ec.querySelectorAll("button").forEach(function (b) { b.classList.toggle("sel", b.textContent === cat); }); }
   CONFIG.categories.forEach(function (c) {
@@ -359,7 +355,7 @@ function openEdit(e) {
   document.getElementById("ed-save").onclick = async function () {
     const nm = document.getElementById("ed-nm").value.trim();
     if (!nm) { document.getElementById("ed-err").textContent = "Enter the group name first."; return; }
-    const r = await sb.rpc("parade_update", { p_pin: getPin(), p_id: e.id, p_name: nm, p_category: cat, p_note: document.getElementById("ed-nt").value });
+    const r = await sb.rpc("parade_update", { p_pin: getPin(), p_id: e.id, p_name: nm, p_category: cat, p_note: "" });
     if (r.error) { document.getElementById("ed-err").textContent = "Couldn't save. Check signal and try again."; return; }
     close(); loadAll();
   };
@@ -410,8 +406,7 @@ function renderTV() {
   if (cur) {
     now.classList.add("bc-" + catKey(cur.category));
     now.innerHTML = '<div class="tv-label">NOW PASSING</div><div class="tv-num">#' + esc(cur.entry_no) + '</div><div class="tv-name" id="tv-name">' + esc(cur.name) + "</div>" +
-      '<div class="tv-cat tc-' + catKey(cur.category) + '">' + esc(cur.category) + "</div>" +
-      (cur.note ? '<div class="tv-note">' + esc(cur.note) + "</div>" : "");
+      '<div class="tv-cat tc-' + catKey(cur.category) + '">' + esc(cur.category) + "</div>";
     const nx = list[idx + 1];
     nextEl.innerHTML = '<span class="lab">NEXT</span><span class="who">' + (nx ? "#" + esc(nx.entry_no) + " " + esc(nx.name) : "End of parade") + "</span>";
   } else {
