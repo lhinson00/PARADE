@@ -132,6 +132,7 @@ textarea.field{height:auto;min-height:70px;padding:10px 12px;font-size:16px}
 .rm .err{margin:4px 12px 0;color:#f09595;min-height:0;font-size:13px;flex:none}
 .rm .rm-now{flex:0 1 auto;padding:10px 14px}
 .rm .rm-now .n{font-size:40px}
+.rm-note{font-size:14px;color:#d3d1c7;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rm .rm-now .nm{font-size:21px;-webkit-line-clamp:2}
 .rm .bignext{flex:1 1 0;min-height:110px;margin:8px 12px 6px}
 .rm .bignext .big{font-size:44px}
@@ -293,6 +294,7 @@ function showCheckin() {
     '<div id="toast"></div><div id="queuebox"></div>' +
     '<div class="ci-body" style="margin-top:14px"><label class="lbl" for="nm">Group name</label><input id="nm" class="field" autocomplete="off" placeholder="Lewis Co. 4-H Club">' +
     '<div class="lbl">Category</div><div class="cats" id="cats"></div>' +
+    '<label class="lbl" for="nt">Note for announcers (optional)</label><textarea id="nt" class="field" rows="2" placeholder="Santa riding on top, 20 kids walking"></textarea>' +
     '<div class="err" id="cierr"></div><button class="save" id="savebtn">Save entry</button></div>' +
     '<div class="recent"><div class="muted" style="font-size:13px;margin-bottom:4px">Just checked in</div><div id="recent"></div></div></div>' +
     '<div id="modalhost"></div>';
@@ -344,7 +346,7 @@ function renderCheckin() {
 }
 function saveEntry() {
   const nm = document.getElementById("nm").value.trim();
-  const nt = "";
+  const nt = document.getElementById("nt").value.trim();
   const err = document.getElementById("cierr");
   if (!nm) { err.textContent = "Enter the group name first."; return; }
   if (!ciCat) { err.textContent = "Pick a category first."; return; }
@@ -352,6 +354,7 @@ function saveEntry() {
   q.push({ client_id: uuid(), name: nm, category: ciCat, note: nt });
   setQueue(q);
   document.getElementById("nm").value = "";
+  document.getElementById("nt").value = "";
   ciCat = null;
   drawCats();
   lastSaved = null;
@@ -389,10 +392,12 @@ function openEdit(e) {
   host.innerHTML = '<div class="modal"><div class="sheet"><h3>Edit #' + esc(e.entry_no) + '</h3>' +
     '<label class="lbl">Group name</label><input id="ed-nm" class="field">' +
     '<div class="lbl">Category</div><div class="cats" id="ed-cats"></div>' +
+    '<label class="lbl">Note for announcers</label><textarea id="ed-nt" class="field" rows="2"></textarea>' +
     '<div class="err" id="ed-err"></div>' +
     '<div class="btnrow" style="margin-bottom:10px"><button class="btn-ghost" id="ed-cancel">Cancel</button><button class="btn-dark" id="ed-save">Save changes</button></div>' +
     '<button class="btn-danger" id="ed-del" style="width:100%;height:46px;border-radius:10px">Remove entry</button></div></div>';
   document.getElementById("ed-nm").value = e.name;
+  document.getElementById("ed-nt").value = e.note || "";
   const ec = document.getElementById("ed-cats");
   function draw() { ec.querySelectorAll("button").forEach(function (b) { b.classList.toggle("sel", b.textContent === cat); }); }
   CONFIG.categories.forEach(function (c) {
@@ -408,7 +413,7 @@ function openEdit(e) {
   document.getElementById("ed-save").onclick = async function () {
     const nm = document.getElementById("ed-nm").value.trim();
     if (!nm) { document.getElementById("ed-err").textContent = "Enter the group name first."; return; }
-    const r = await sb.rpc("parade_update", { p_pin: getPin(), p_id: e.id, p_name: nm, p_category: cat, p_note: "" });
+    const r = await sb.rpc("parade_update", { p_pin: getPin(), p_id: e.id, p_name: nm, p_category: cat, p_note: document.getElementById("ed-nt").value });
     if (r.error) { document.getElementById("ed-err").textContent = "Couldn't save. Check signal and try again."; return; }
     close(); loadAll();
   };
@@ -473,7 +478,8 @@ function renderTV() {
   document.getElementById("tv-back").style.visibility = cur && idx > 0 ? "visible" : "hidden";
   const now = document.getElementById("tv-now");
   if (cur) {
-    now.innerHTML = '<div class="tv-label">Now passing</div><div class="tv-num">#' + esc(cur.entry_no) + '</div><div class="tv-name">' + esc(cur.name) + "</div>" + badge(cur.category);
+    now.innerHTML = '<div class="tv-label">Now passing</div><div class="tv-num">#' + esc(cur.entry_no) + '</div><div class="tv-name">' + esc(cur.name) + "</div>" + badge(cur.category) +
+      (cur.note ? '<div class="tv-note">' + esc(cur.note) + "</div>" : "");
   } else {
     now.innerHTML = '<div class="tv-label" style="color:#fac775">Waiting</div>' +
       '<div class="tv-name" style="margin-top:2vh">No entries yet</div>' +
@@ -481,7 +487,8 @@ function renderTV() {
   }
   const deck = list.slice(idx + 1, idx + 4);
   document.getElementById("tv-deck").innerHTML = deck.length ? deck.map(function (e) {
-    return '<div class="deck-card bc-' + catKey(e.category) + '"><div class="t">#' + esc(e.entry_no) + " " + esc(e.name) + "</div>" + badge(e.category) + "</div>";
+    return '<div class="deck-card bc-' + catKey(e.category) + '"><div class="t">#' + esc(e.entry_no) + " " + esc(e.name) + "</div>" +
+      (e.note ? '<div class="n">' + esc(e.note) + "</div>" : "") + badge(e.category) + "</div>";
   }).join("") : '<div style="font-size:2.4vh;color:#a9a79e">Waiting for next check-in</div>';
   const start = Math.max(0, (idx >= 0 ? idx : 0) - 2);
   const win = list.slice(start, start + 14);
@@ -580,7 +587,7 @@ function renderControl() {
   const cur = idx >= 0 ? list[idx] : null;
   const nx = list[idx + 1];
   document.getElementById("ctl-now").innerHTML = cur
-    ? '<div class="lab">ON TV NOW</div><div class="n">#' + esc(cur.entry_no) + '</div><div class="nm">' + esc(cur.name) + "</div>"
+    ? '<div class="lab">ON TV NOW</div><div class="n">#' + esc(cur.entry_no) + '</div><div class="nm">' + esc(cur.name) + "</div>" + (cur.note ? '<div class="rm-note">' + esc(cur.note) + "</div>" : "")
     : '<div class="lab" style="color:#fac775">WAITING</div><div class="nm">No entries checked in yet.</div>';
   const nb = document.getElementById("nextbtn");
   nb.innerHTML = '<span class="big">NEXT</span><span class="who">' + (nx ? "#" + esc(nx.entry_no) + " " + esc(nx.name) : "Waiting for next check-in") + "</span>";
