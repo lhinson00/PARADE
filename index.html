@@ -56,6 +56,14 @@ textarea.field{height:auto;min-height:70px;padding:10px 12px;font-size:16px}
 .catbtn.c-Civic{background:#e1f5ee;color:#085041}
 .catbtn.c-CivicYouth{background:#faece7;color:#712b13}
 .catbtn.sel{border-color:#1b1b1a}
+.supick{background:#fff;border:1px solid #e2e0d8;border-radius:12px;padding:10px 10px 2px;margin-bottom:14px}
+.suhit{display:block;width:100%;text-align:left;background:#f4f3ef;border:1px solid #e2e0d8;border-radius:10px;padding:10px 12px;margin:0 0 8px;color:#1b1b1a}
+.suhit .sn{display:block;font-size:16px;font-weight:700}
+.suhit .sm{display:block;font-size:12px;color:#6b6a65;margin-top:2px}
+.suhit .sx{display:block;font-size:12px;color:#444441;margin-top:4px;line-height:1.3}
+.suhit .st{display:inline-block;font-size:11px;font-weight:800;background:#faeeda;color:#633806;border-radius:6px;padding:2px 6px;margin-top:6px}
+.suhit.taken{opacity:.6}
+.supicked{background:#eaf3de;color:#27500a;border-radius:10px;padding:8px 10px;font-size:14px;margin:0 0 10px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:-6px 0 14px}
 .chip{height:40px;padding:0 14px;border-radius:20px;border:1px solid #cfcdc4;background:#fff;color:#1b1b1a;font-size:15px}
 .chip.on{background:#1b1b1a;border-color:#1b1b1a;color:#fff}
@@ -226,7 +234,7 @@ function nextNumber() { return entries.reduce(function (m, e) { return Math.max(
 /* ---------- data ---------- */
 let loadTimer = null;
 async function loadAll() {
-  const a = await sb.from("parade_entries").select("id,entry_no,name,category,note,position").order("position");
+  const a = await sb.from("parade_entries").select("id,entry_no,name,category,note,position,signup_id").order("position");
   const b = await sb.from("parade_state").select("current_entry_id").eq("id", 1).maybeSingle();
   if (a.error || b.error) { setConn("bad"); return; }
   entries = a.data || [];
@@ -296,6 +304,8 @@ function showHome() {
 
 /* ---------- check-in ---------- */
 let ciCat = null;
+let signups = [];
+let pickedSignup = null;
 let lastSaved = null;
 function queue() { return lsGet("parade_queue", []); }
 function setQueue(q) { lsSet("parade_queue", q); }
@@ -307,7 +317,9 @@ function showCheckin() {
     '<div class="ci"><div class="ci-head"><div><b>Parade check-in</b><div style="font-size:12px"><span class="conn wait">Connecting</span></div></div><a href="./">Home</a></div>' +
     '<div class="ci-next"><div class="muted" style="font-size:13px">Next number</div><div class="n" id="nextno">#&ndash;</div><div class="muted" style="font-size:12px">Confirmed when you save</div></div>' +
     '<div id="toast"></div><div id="queuebox"></div>' +
-    '<div class="ci-body" style="margin-top:14px"><label class="lbl" for="nm">Group name</label><input id="nm" class="field" autocomplete="off" placeholder="Lewis Co. 4-H Club">' +
+    '<div class="ci-body" style="margin-top:14px"><div class="supick"><label class="lbl" for="sq">Signed up? Search the sign-up list</label>' +
+    '<input id="sq" class="field" autocomplete="off" placeholder="Type part of a name" style="margin-bottom:6px"><div id="suresults"></div><div id="supicked"></div></div>' +
+    '<label class="lbl" for="nm">Group name</label><input id="nm" class="field" autocomplete="off" placeholder="Lewis Co. 4-H Club">' +
     '<div class="lbl">Category</div><div class="cats" id="cats"></div>' +
     '<label class="lbl" for="nt">Note for announcers (optional)</label><textarea id="nt" class="field" rows="2" placeholder="Tap below or type a note"></textarea>' +
     '<div class="chips" id="chips"></div>' +
@@ -335,10 +347,85 @@ function showCheckin() {
   document.getElementById("nt").addEventListener("input", drawChips);
   document.getElementById("nm").addEventListener("input", clearErr);
   document.getElementById("savebtn").onclick = saveEntry;
+  document.getElementById("sq").addEventListener("input", drawSignupResults);
+  loadSignups();
   renderFn = renderCheckin;
   drawCats();
   renderCheckin();
   flushQueue();
+}
+async function loadSignups() {
+  const r = await sb.rpc("parade_signups", { p_pin: getPin() });
+  if (r.error || !r.data) return;
+  signups = r.data;
+  drawSignupResults();
+}
+function signupTakenNo(su) {
+  const e = entries.find(function (x) { return x.signup_id === su.id; });
+  if (e) return "#" + e.entry_no;
+  if (queue().some(function (q) { return q.signup_id === su.id; })) return "sending";
+  return null;
+}
+function drawSignupResults() {
+  const box = document.getElementById("suresults");
+  const pk = document.getElementById("supicked");
+  if (!box) return;
+  pk.innerHTML = "";
+  if (pickedSignup) {
+    pk.innerHTML = '<div class="supicked">Filled from sign-up: <b>' + esc(pickedSignup.name) + '</b> <button type="button" class="linkbtn" id="suclear">Clear</button></div>';
+    document.getElementById("suclear").onclick = clearPicked;
+  }
+  const q = document.getElementById("sq").value.trim().toLowerCase();
+  box.innerHTML = "";
+  if (!q) {
+    if (signups.length) {
+      const left = signups.filter(function (s2) { return !signupTakenNo(s2); }).length;
+      box.innerHTML = '<div class="muted" style="font-size:12px;margin:-2px 0 10px">' + left + " of " + signups.length + " sign-ups not checked in yet. Walk-ups: skip this and type below.</div>";
+    }
+    return;
+  }
+  const words = q.split(/\s+/);
+  const hits = signups.filter(function (s2) { return words.every(function (w) { return s2.search.indexOf(w) >= 0; }); }).slice(0, 8);
+  if (!hits.length) { box.innerHTML = '<div class="muted" style="font-size:13px;margin:0 0 10px">No sign-up matches. Type the name below as a walk-up.</div>'; return; }
+  hits.forEach(function (s2) {
+    const taken = signupTakenNo(s2);
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "suhit" + (taken ? " taken" : "");
+    b.innerHTML = '<span class="sn">' + esc(s2.name) + "</span>" +
+      '<span class="sm">' + esc([s2.category || "No category", s2.unit].filter(Boolean).join(" \u00b7 ")) + (s2.judged ? " \u00b7 Judged" : "") + "</span>" +
+      (s2.note ? '<span class="sx">' + esc(s2.note) + "</span>" : "") +
+      (taken ? '<span class="st">Already in lineup ' + esc(taken) + "</span>" : "");
+    b.onclick = function () {
+      if (taken && !confirm(s2.name + " is already in the lineup (" + taken + "). Add them again?")) return;
+      pickSignup(s2);
+    };
+    box.appendChild(b);
+  });
+}
+function pickSignup(s2) {
+  pickedSignup = s2;
+  document.getElementById("nm").value = s2.name;
+  ciCat = s2.category || null;
+  drawCats();
+  const parts = [];
+  if (s2.note) parts.push(s2.note);
+  if (s2.unit) parts.push(s2.unit);
+  if (s2.judged) parts.push("Judged");
+  document.getElementById("nt").value = parts.join(", ");
+  drawChips();
+  document.getElementById("sq").value = "";
+  clearErr();
+  drawSignupResults();
+  if (!ciCat) document.getElementById("cierr").textContent = "This sign-up didn't pick a category. Tap one before saving.";
+}
+function clearPicked() {
+  pickedSignup = null;
+  document.getElementById("nm").value = "";
+  document.getElementById("nt").value = "";
+  ciCat = null;
+  drawCats(); drawChips(); clearErr();
+  drawSignupResults();
 }
 function noteParts() {
   return document.getElementById("nt").value.split(",").map(function (x) { return x.trim(); }).filter(Boolean);
@@ -363,6 +450,7 @@ function drawCats() {
 function renderCheckin() {
   const n = document.getElementById("nextno");
   if (!n) return;
+  drawSignupResults();
   n.textContent = "#" + (nextNumber() + queue().length);
   const t = document.getElementById("toast");
   t.innerHTML = lastSaved ? '<div class="toast">Saved. Hand them card<b>#' + esc(lastSaved.entry_no) + "</b>" + esc(lastSaved.name) + "</div>" : "";
@@ -416,7 +504,10 @@ function saveEntry() {
   if (!nm) { err.textContent = "Enter the group name first."; return; }
   if (!ciCat) { err.textContent = "Pick a category first."; return; }
   const q = queue();
-  q.push({ client_id: uuid(), name: nm, category: ciCat, note: nt });
+  q.push({ client_id: uuid(), name: nm, category: ciCat, note: nt, signup_id: pickedSignup ? pickedSignup.id : null });
+  pickedSignup = null;
+  document.getElementById("sq").value = "";
+  drawSignupResults();
   setQueue(q);
   document.getElementById("nm").value = "";
   document.getElementById("nt").value = "";
@@ -435,7 +526,7 @@ async function flushQueue() {
   try {
     while (queue().length) {
       const item = queue()[0];
-      const r = await sb.rpc("parade_add", { p_pin: getPin(), p_name: item.name, p_category: item.category, p_note: item.note, p_client_id: item.client_id });
+      const r = await sb.rpc("parade_add", { p_pin: getPin(), p_name: item.name, p_category: item.category, p_note: item.note, p_client_id: item.client_id, p_signup_id: item.signup_id || null });
       if (r.error) {
         if (/PIN/i.test(r.error.message || "")) { localStorage.removeItem("parade_pin"); flushing = false; return requirePin(showCheckin); }
         break;
