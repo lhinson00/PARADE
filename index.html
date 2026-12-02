@@ -118,6 +118,13 @@ textarea.field{height:auto;min-height:70px;padding:10px 12px;font-size:16px}
 .bignext:active{transform:scale(.98);background:#4f7d1a}
 .rm .err{margin:4px 12px 0;color:#f09595;min-height:0;font-size:13px;flex:none}
 .rm-sheet{position:fixed;inset:0;background:var(--bg);overflow:auto;z-index:30;padding-bottom:30px}
+.rm-sheet .crow{min-height:56px;gap:6px}
+.rm-sheet .crow .nm{font-size:16px}
+.rm-sheet .ib{height:44px;min-width:46px;font-size:20px}
+.rm-sheet .ib.upnext{background:#639922;border-color:#639922;color:#fff;font-size:14px;font-weight:700;padding:0 10px}
+.ontv{font-size:12px;font-weight:800;letter-spacing:.08em;color:#111;background:var(--gold);border-radius:6px;padding:4px 8px;flex:none}
+.ontv.nexttag{background:#97c459}
+.rm-sheet .crow{scroll-margin-top:60px}
 .rm-sheet-head{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line)}
 .rm-sheet-head button{background:#639922;color:#fff;border:none;border-radius:8px;padding:8px 16px;font-weight:700}
 .ctl-list{padding:0 16px}
@@ -478,8 +485,16 @@ function showControl() {
     '<div class="err" id="ctlerr"></div>' +
     '<button class="next bignext" id="nextbtn"></button></div>' +
     '<div class="rm-sheet hidden" id="sheet"><div class="rm-sheet-head"><b>Lineup</b><button id="closesheet">Done</button></div>' +
+    '<div style="font-size:13px;color:#a9a79e;padding:8px 16px 0">Arrows slide an entry one spot. Up next puts it right after the one on the TV.</div>' +
     '<div class="ctl-list" id="ctl-list"></div><button class="reset" id="resetbtn">Reset (clear all entries)</button></div>';
-  document.getElementById("morebtn").onclick = function () { document.getElementById("sheet").classList.remove("hidden"); };
+  document.getElementById("morebtn").onclick = function () {
+    document.getElementById("sheet").classList.remove("hidden");
+    const list = ordered();
+    const idx = currentIndex(list);
+    const target = list[Math.max(0, idx - 1)];
+    const el = target && document.getElementById("row-" + target.id);
+    if (el) el.scrollIntoView({ block: "start" });
+  };
   document.getElementById("closesheet").onclick = function () { document.getElementById("sheet").classList.add("hidden"); };
   document.getElementById("nextbtn").onclick = function () { step(1); };
   document.getElementById("prevbtn").onclick = function () { step(-1); };
@@ -558,19 +573,41 @@ function renderControl() {
     const nm = document.createElement("span");
     nm.className = "nm";
     nm.textContent = "#" + e.entry_no + " " + e.name + " · " + e.category;
-    const up = document.createElement("button"); up.className = "ib"; up.textContent = "↑"; up.setAttribute("aria-label", "Move up");
-    const dn = document.createElement("button"); dn.className = "ib"; dn.textContent = "↓"; dn.setAttribute("aria-label", "Move down");
-    const go = document.createElement("button"); go.className = "ib"; go.textContent = "Now"; go.setAttribute("aria-label", "Set as now passing");
-    up.onclick = function () { move(e.id, -1); };
-    dn.onclick = function () { move(e.id, 1); };
-    go.onclick = function () {
-      setCurrent(e.id);
-      const s = document.getElementById("sheet");
-      if (s) s.classList.add("hidden");
-    };
-    row.appendChild(nm); row.appendChild(up); row.appendChild(dn); row.appendChild(go);
+    row.id = "row-" + e.id;
+    if (i === idx) {
+      const tag = document.createElement("span");
+      tag.className = "ontv";
+      tag.textContent = "ON TV";
+      row.appendChild(nm); row.appendChild(tag);
+    } else if (i < idx) {
+      row.appendChild(nm);
+    } else {
+      const up = document.createElement("button"); up.className = "ib"; up.textContent = "↑"; up.setAttribute("aria-label", "Move up");
+      const dn = document.createElement("button"); dn.className = "ib"; dn.textContent = "↓"; dn.setAttribute("aria-label", "Move down");
+      up.onclick = function () { if (i - 1 > idx) move(e.id, -1); };
+      dn.onclick = function () { move(e.id, 1); };
+      up.style.opacity = i - 1 > idx ? "1" : "0.3";
+      row.appendChild(nm); row.appendChild(up); row.appendChild(dn);
+      if (i > idx + 1) {
+        const nx2 = document.createElement("button"); nx2.className = "ib upnext"; nx2.textContent = "Up next";
+        nx2.onclick = function () { makeNext(e.id); };
+        row.appendChild(nx2);
+      } else {
+        const tag = document.createElement("span"); tag.className = "ontv nexttag"; tag.textContent = "NEXT";
+        row.appendChild(tag);
+      }
+    }
     box.appendChild(row);
   });
+}
+async function makeNext(id) {
+  const pin = await ensurePin();
+  if (!pin) return;
+  const r = await sb.rpc("parade_make_next", { p_pin: pin, p_id: id });
+  if (r.error) { showErr("Didn't move. Check signal and try again."); return; }
+  await loadAll();
+  const s = document.getElementById("sheet");
+  if (s) s.classList.add("hidden");
 }
 async function move(id, d) {
   const r = await sb.rpc("parade_move", { p_pin: getPin(), p_id: id, p_dir: d });
