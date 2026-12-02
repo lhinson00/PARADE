@@ -484,7 +484,7 @@ function openEdit(e) {
     close(); loadAll();
   };
   document.getElementById("ed-del").onclick = async function () {
-    if (!confirm("Remove #" + e.entry_no + " " + e.name + " from the lineup? Its number won't be reused.")) return;
+    if (!confirm("Remove #" + e.entry_no + " " + e.name + " from the lineup? Everyone behind it moves up one number.")) return;
     const r = await sb.rpc("parade_delete", { p_pin: getPin(), p_id: e.id });
     if (r.error) { document.getElementById("ed-err").textContent = "Couldn't remove. Check signal and try again."; return; }
     if (lastSaved && lastSaved.id === e.id) lastSaved = null;
