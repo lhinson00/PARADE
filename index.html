@@ -155,7 +155,10 @@ function lsGet(k, d) { try { const v = localStorage.getItem(k); return v == null
 function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
 function ordered() { return entries.slice().sort(function (a, b) { return a.position - b.position; }); }
-function currentIndex(list) { return list.findIndex(function (e) { return e.id === currentId; }); }
+function currentIndex(list) {
+  const i = list.findIndex(function (e) { return e.id === currentId; });
+  return i < 0 && list.length ? 0 : i;
+}
 function nextNumber() { return entries.reduce(function (m, e) { return Math.max(m, e.entry_no); }, 0) + 1; }
 
 /* ---------- data ---------- */
@@ -239,7 +242,7 @@ function showCheckin() {
   document.body.className = "light";
   document.title = "Check-in - " + CONFIG.title;
   app.innerHTML = STRIPE +
-    '<div class="ci"><div class="ci-head"><div><b>Parade check-in</b><div style="font-size:12px"><span class="conn wait">Connecting</span></div></div><a href="?view=control">Start / run parade</a></div>' +
+    '<div class="ci"><div class="ci-head"><div><b>Parade check-in</b><div style="font-size:12px"><span class="conn wait">Connecting</span></div></div><a href="?view=tv">Open TV</a></div>' +
     '<div class="ci-next"><div class="muted" style="font-size:13px">Next number</div><div class="n" id="nextno">#&ndash;</div><div class="muted" style="font-size:12px">Confirmed when you save</div></div>' +
     '<div id="toast"></div><div id="queuebox"></div>' +
     '<div class="ci-body" style="margin-top:14px"><label class="lbl" for="nm">Group name</label><input id="nm" class="field" autocomplete="off" placeholder="Lewis Co. 4-H Club">' +
@@ -383,7 +386,7 @@ function showTV() {
   app.innerHTML = '<div class="tv">' + STRIPE +
     '<div class="tv-head"><span>' + esc(CONFIG.title) + ' &middot; <span id="tv-count"></span></span>' +
     '<span><span class="conn wait">Connecting</span> &nbsp; <button class="fsbtn" id="fs">Full screen</button></span></div>' +
-    '<div class="tv-ctl"><button id="tv-back">Back</button><button id="tv-go" class="go">Start parade</button></div>' +
+    '<div class="tv-ctl"><button id="tv-back">Back</button><button id="tv-go" class="go">Next</button></div>' +
     '<div class="tv-now" id="tv-now"></div>' +
     '<div class="tv-next" id="tv-next"></div></div>';
   document.getElementById("fs").onclick = function () {
@@ -418,20 +421,20 @@ function renderTV() {
   now.className = "tv-now";
   const nextEl = document.getElementById("tv-next");
   const goBtn = document.getElementById("tv-go");
-  goBtn.textContent = cur ? (idx + 1 < list.length ? "Next" : "Last entry") : "Start parade";
-  document.getElementById("tv-back").style.visibility = cur ? "visible" : "hidden";
+  goBtn.textContent = "Next";
+  goBtn.style.opacity = cur && idx + 1 < list.length ? "1" : "0.4";
+  document.getElementById("tv-back").style.visibility = cur && idx > 0 ? "visible" : "hidden";
   if (cur) {
     now.classList.add("bc-" + catKey(cur.category));
     now.innerHTML = '<div class="tv-label">NOW PASSING</div><div class="tv-num">#' + esc(cur.entry_no) + '</div><div class="tv-name" id="tv-name">' + esc(cur.name) + "</div>" +
       '<div class="tv-cat tc-' + catKey(cur.category) + '">' + esc(cur.category) + "</div>";
     const nx = list[idx + 1];
-    nextEl.innerHTML = '<span class="lab">NEXT</span><span class="who">' + (nx ? "#" + esc(nx.entry_no) + " " + esc(nx.name) : "End of parade") + "</span>";
+    nextEl.innerHTML = '<span class="lab">NEXT</span><span class="who">' + (nx ? "#" + esc(nx.entry_no) + " " + esc(nx.name) : '<span style="color:#a9a79e">Waiting for next check-in</span>') + "</span>";
   } else {
-    const first = list[0];
-    now.innerHTML = '<div class="tv-label wait">PARADE HAS NOT STARTED</div>' +
-      '<div class="tv-name" id="tv-name">' + list.length + " checked in</div>" +
-      '<div class="tv-note">The screen switches to the first entry when the parade starts.</div>';
-    nextEl.innerHTML = '<span class="lab">FIRST UP</span><span class="who">' + (first ? "#" + esc(first.entry_no) + " " + esc(first.name) : "Waiting for check-in") + "</span>";
+    now.innerHTML = '<div class="tv-label wait">WAITING</div>' +
+      '<div class="tv-name" id="tv-name">No entries yet</div>' +
+      '<div class="tv-note">The first entry appears here as soon as it is checked in.</div>';
+    nextEl.innerHTML = '<span class="lab">NEXT</span><span class="who" style="color:#a9a79e">Waiting for check-in</span>';
   }
   fitName();
 }
@@ -502,10 +505,8 @@ function step(d) {
   if (!list.length) return;
   const idx = currentIndex(list);
   let ni;
-  if (idx < 0) ni = d > 0 ? 0 : -1;
-  else ni = idx + d;
-  if (ni < 0) return setCurrent(null);
-  if (ni >= list.length) return;
+  ni = idx + d;
+  if (ni < 0 || ni >= list.length) return;
   setCurrent(list[ni].id);
 }
 function renderControl() {
@@ -513,11 +514,10 @@ function renderControl() {
   const idx = currentIndex(list);
   const cur = idx >= 0 ? list[idx] : null;
   const nx = list[idx + 1];
-  document.getElementById("nextbtn").textContent = cur ? "Next" : "Start parade";
   document.getElementById("ctl-now").innerHTML = cur
     ? '<div style="font-size:12px;color:#97c459">NOW PASSING</div><div class="n">#' + esc(cur.entry_no) + '</div><div class="nm">' + esc(cur.name) + "</div>" +
       '<div style="font-size:14px;color:#a9a79e;margin-top:6px">Next: ' + (nx ? "#" + esc(nx.entry_no) + " " + esc(nx.name) : "end of lineup") + "</div>"
-    : '<div style="font-size:12px;color:#fac775">NOT STARTED</div><div class="nm">' + list.length + " in lineup. Tap Start parade when the first entry reaches the announcers.</div>";
+    : '<div style="font-size:12px;color:#fac775">WAITING</div><div class="nm">No entries checked in yet.</div>';
   const box = document.getElementById("ctl-list");
   box.innerHTML = "";
   list.forEach(function (e, i) {
