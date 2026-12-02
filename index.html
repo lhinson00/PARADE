@@ -89,6 +89,10 @@ textarea.field{height:auto;min-height:70px;padding:10px 12px;font-size:16px}
 .tv-next .lab{color:var(--muted);font-size:3.6vh;letter-spacing:.12em;flex:none}
 .tv-next .who{overflow:hidden;text-overflow:ellipsis}
 .fsbtn{background:none;border:1px solid var(--line);color:var(--muted);border-radius:6px;padding:.4vh .8vw;font-size:1.6vh}
+.tv-ctl{display:flex;gap:1vw;justify-content:flex-end;padding:0 2.5vw .8vh}
+.tv-ctl button{height:6vh;min-height:44px;padding:0 2.5vw;border-radius:10px;border:1px solid var(--line);background:#2c2c2a;color:var(--text);font-size:2.6vh;font-weight:700}
+.tv-ctl button.go{background:#639922;border-color:#639922;color:#fff;min-width:18vw}
+.ci-head a{color:#185fa5;font-size:14px;font-weight:600;text-decoration:none;border:1px solid #cfcdc4;border-radius:8px;padding:6px 10px;background:#fff}
 .bc-Religious{border-left-color:var(--rel)!important}.bc-Commercial{border-left-color:var(--com)!important}.bc-Civic{border-left-color:var(--civ)!important}.bc-CivicYouth{border-left-color:var(--you)!important}
 .tc-Religious{color:var(--rel-fg)}.tc-Commercial{color:var(--com-fg)}.tc-Civic{color:var(--civ-fg)}.tc-CivicYouth{color:var(--you-fg)}
 
@@ -235,7 +239,7 @@ function showCheckin() {
   document.body.className = "light";
   document.title = "Check-in - " + CONFIG.title;
   app.innerHTML = STRIPE +
-    '<div class="ci"><div class="ci-head"><div><b>Parade check-in</b><div class="muted" style="font-size:12px">' + esc(CONFIG.theme) + '</div></div><span class="conn wait">Connecting</span></div>' +
+    '<div class="ci"><div class="ci-head"><div><b>Parade check-in</b><div style="font-size:12px"><span class="conn wait">Connecting</span></div></div><a href="?view=control">Start / run parade</a></div>' +
     '<div class="ci-next"><div class="muted" style="font-size:13px">Next number</div><div class="n" id="nextno">#&ndash;</div><div class="muted" style="font-size:12px">Confirmed when you save</div></div>' +
     '<div id="toast"></div><div id="queuebox"></div>' +
     '<div class="ci-body" style="margin-top:14px"><label class="lbl" for="nm">Group name</label><input id="nm" class="field" autocomplete="off" placeholder="Lewis Co. 4-H Club">' +
@@ -379,6 +383,7 @@ function showTV() {
   app.innerHTML = '<div class="tv">' + STRIPE +
     '<div class="tv-head"><span>' + esc(CONFIG.title) + ' &middot; <span id="tv-count"></span></span>' +
     '<span><span class="conn wait">Connecting</span> &nbsp; <button class="fsbtn" id="fs">Full screen</button></span></div>' +
+    '<div class="tv-ctl"><button id="tv-back">Back</button><button id="tv-go" class="go">Start parade</button></div>' +
     '<div class="tv-now" id="tv-now"></div>' +
     '<div class="tv-next" id="tv-next"></div></div>';
   document.getElementById("fs").onclick = function () {
@@ -389,6 +394,15 @@ function showTV() {
   document.addEventListener("fullscreenchange", function () {
     const b = document.getElementById("fs");
     if (b) b.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
+  });
+  document.getElementById("tv-go").onclick = function () { step(1); };
+  document.getElementById("tv-back").onclick = function () {
+    if (currentId == null) return;
+    step(-1);
+  };
+  document.addEventListener("keydown", function (e) {
+    if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].indexOf(e.key) >= 0) { e.preventDefault(); step(1); }
+    else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].indexOf(e.key) >= 0) { e.preventDefault(); if (currentId != null) step(-1); }
   });
   keepAwake();
   document.addEventListener("visibilitychange", function () { if (!document.hidden) keepAwake(); });
@@ -403,6 +417,9 @@ function renderTV() {
   const now = document.getElementById("tv-now");
   now.className = "tv-now";
   const nextEl = document.getElementById("tv-next");
+  const goBtn = document.getElementById("tv-go");
+  goBtn.textContent = cur ? (idx + 1 < list.length ? "Next" : "Last entry") : "Start parade";
+  document.getElementById("tv-back").style.visibility = cur ? "visible" : "hidden";
   if (cur) {
     now.classList.add("bc-" + catKey(cur.category));
     now.innerHTML = '<div class="tv-label">NOW PASSING</div><div class="tv-num">#' + esc(cur.entry_no) + '</div><div class="tv-name" id="tv-name">' + esc(cur.name) + "</div>" +
@@ -451,13 +468,34 @@ function showControl() {
   renderFn = renderControl;
   renderControl();
 }
+function showErr(msg) {
+  const el = document.getElementById("ctlerr");
+  if (el) el.textContent = msg;
+  else if (msg) alert(msg);
+}
+async function ensurePin() {
+  const saved = getPin();
+  if (saved) return saved;
+  const p = (prompt("Enter the event PIN to run the parade:") || "").trim();
+  if (!p) return null;
+  const r = await sb.rpc("parade_check_pin", { p_pin: p });
+  if (r.error) { alert("Can't reach the server. Check signal and try again."); return null; }
+  if (r.data !== true) { alert("That PIN isn't right."); return null; }
+  lsSet("parade_pin", p);
+  return p;
+}
 async function setCurrent(id) {
+  const pin = await ensurePin();
+  if (!pin) return;
   const prev = currentId;
   currentId = id;
-  renderControl();
-  const r = await sb.rpc("parade_set_current", { p_pin: getPin(), p_id: id });
-  if (r.error) { currentId = prev; renderControl(); document.getElementById("ctlerr").textContent = "Didn't go through. Check signal and tap again."; }
-  else document.getElementById("ctlerr").textContent = "";
+  renderFn();
+  const r = await sb.rpc("parade_set_current", { p_pin: pin, p_id: id });
+  if (r.error) {
+    currentId = prev; renderFn();
+    if (/PIN/i.test(r.error.message || "")) localStorage.removeItem("parade_pin");
+    showErr("Didn't go through. Check signal and tap again.");
+  } else showErr("");
 }
 function step(d) {
   const list = ordered();
