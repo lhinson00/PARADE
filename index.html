@@ -581,6 +581,9 @@ async function move(id, d) {
 /* ---------- boot ---------- */
 if (view === "checkin") { requirePin(function () { showCheckin(); startSync(); }); }
 else if (view === "control" || view === "remote") { requirePin(function () { showControl(); startSync(); }); }
+else if (view === "tv" && Math.min(window.innerWidth, screen.width) < 700 && new URLSearchParams(location.search).get("force") !== "1") {
+  requirePin(function () { showControl(); startSync(); });
+}
 else if (view === "tv") { showTV(); startSync(); }
 else { showHome(); }
 </script>
