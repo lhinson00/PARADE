@@ -107,6 +107,7 @@ textarea.field{height:auto;min-height:70px;padding:10px 12px;font-size:16px}
 .next{background:#639922;color:#fff}
 .rm{height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden;padding-bottom:env(safe-area-inset-bottom)}
 .rm-head{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;font-size:14px;flex:none}
+.homebtn{display:inline-flex;align-items:center;height:38px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:#2c2c2a;color:var(--text);font-size:15px;font-weight:700;text-decoration:none}
 .rm-head button{height:38px;padding:0 16px;border-radius:10px;border:1px solid var(--line);background:#2c2c2a;color:var(--text);font-size:15px;font-weight:700}
 .rm-now{flex:1;min-height:0;margin:0 12px;padding:12px 14px;background:var(--panel);border-radius:16px;display:flex;flex-direction:column;justify-content:center;overflow:hidden}
 .rm-now .lab{font-size:13px;font-weight:700;letter-spacing:.1em;color:#97c459}
@@ -275,7 +276,7 @@ function showCheckin() {
   document.body.className = "light";
   document.title = "Check-in - " + CONFIG.title;
   app.innerHTML = STRIPE +
-    '<div class="ci"><div class="ci-head"><div><b>Parade check-in</b><div style="font-size:12px"><span class="conn wait">Connecting</span></div></div><a href="?view=tv">Open TV</a></div>' +
+    '<div class="ci"><div class="ci-head"><div><b>Parade check-in</b><div style="font-size:12px"><span class="conn wait">Connecting</span></div></div><a href="./">Home</a></div>' +
     '<div class="ci-next"><div class="muted" style="font-size:13px">Next number</div><div class="n" id="nextno">#&ndash;</div><div class="muted" style="font-size:12px">Confirmed when you save</div></div>' +
     '<div id="toast"></div><div id="queuebox"></div>' +
     '<div class="ci-body" style="margin-top:14px"><label class="lbl" for="nm">Group name</label><input id="nm" class="field" autocomplete="off" placeholder="Lewis Co. 4-H Club">' +
@@ -418,7 +419,7 @@ function showTV() {
   document.title = "Announcer TV - " + CONFIG.title;
   app.innerHTML = '<div class="tv">' + STRIPE +
     '<div class="tv-head"><span>' + esc(CONFIG.title) + ' &middot; <span id="tv-count"></span></span>' +
-    '<span><span class="conn wait">Connecting</span> &nbsp; <button class="fsbtn" id="tv-reset">Reset</button> <button class="fsbtn" id="fs">Full screen</button></span></div>' +
+    '<span><span class="conn wait">Connecting</span> &nbsp; <a class="fsbtn" href="./" style="text-decoration:none">Home</a> <button class="fsbtn" id="tv-reset">Reset</button> <button class="fsbtn" id="fs">Full screen</button></span></div>' +
     '<div class="tv-ctl"><button id="tv-back">Back</button><button id="tv-go" class="go">Next</button></div>' +
     '<div class="tv-now" id="tv-now"></div>' +
     '<div class="tv-next" id="tv-next"></div></div>';
@@ -491,7 +492,7 @@ function showControl() {
   document.title = "Control - " + CONFIG.title;
   document.title = "TV remote - " + CONFIG.title;
   app.innerHTML = '<div class="rm">' + STRIPE +
-    '<div class="rm-head"><button id="prevbtn">Back</button><span class="conn wait">Connecting</span><button id="morebtn">Lineup</button></div>' +
+    '<div class="rm-head"><a class="homebtn" href="./">Home</a><span class="conn wait">Connecting</span><span style="display:flex;gap:6px"><button id="prevbtn">Back</button><button id="morebtn">Lineup</button></span></div>' +
     '<div class="rm-now" id="ctl-now"></div>' +
     '<div class="err" id="ctlerr"></div>' +
     '<button class="next bignext" id="nextbtn"></button>' +
