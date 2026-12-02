@@ -385,7 +385,7 @@ function showTV() {
   document.title = "Announcer TV - " + CONFIG.title;
   app.innerHTML = '<div class="tv">' + STRIPE +
     '<div class="tv-head"><span>' + esc(CONFIG.title) + ' &middot; <span id="tv-count"></span></span>' +
-    '<span><span class="conn wait">Connecting</span> &nbsp; <button class="fsbtn" id="fs">Full screen</button></span></div>' +
+    '<span><span class="conn wait">Connecting</span> &nbsp; <button class="fsbtn" id="tv-reset">Reset</button> <button class="fsbtn" id="fs">Full screen</button></span></div>' +
     '<div class="tv-ctl"><button id="tv-back">Back</button><button id="tv-go" class="go">Next</button></div>' +
     '<div class="tv-now" id="tv-now"></div>' +
     '<div class="tv-next" id="tv-next"></div></div>';
@@ -398,6 +398,7 @@ function showTV() {
     const b = document.getElementById("fs");
     if (b) b.textContent = document.fullscreenElement ? "Exit full screen" : "Full screen";
   });
+  document.getElementById("tv-reset").onclick = function () { this.blur(); resetAll(); };
   document.getElementById("tv-go").onclick = function () { step(1); };
   document.getElementById("tv-back").onclick = function () {
     if (currentId == null) return;
@@ -461,13 +462,7 @@ function showControl() {
     '<div class="ctl-list" id="ctl-list"></div><button class="reset" id="resetbtn">Clear all entries (testing only)</button></div>';
   document.getElementById("nextbtn").onclick = function () { step(1); };
   document.getElementById("prevbtn").onclick = function () { step(-1); };
-  document.getElementById("resetbtn").onclick = async function () {
-    const t = prompt('This deletes every entry and starts numbering over at #1. Type RESET to confirm.');
-    if (t !== "RESET") return;
-    const r = await sb.rpc("parade_reset", { p_pin: getPin() });
-    if (r.error) { document.getElementById("ctlerr").textContent = "Couldn't clear. Check signal and try again."; return; }
-    loadAll();
-  };
+  document.getElementById("resetbtn").onclick = resetAll;
   renderFn = renderControl;
   renderControl();
 }
@@ -486,6 +481,19 @@ async function ensurePin() {
   if (r.data !== true) { alert("That PIN isn't right."); return null; }
   lsSet("parade_pin", p);
   return p;
+}
+async function resetAll() {
+  const pin = await ensurePin();
+  if (!pin) return;
+  const n = entries.length;
+  const t = prompt("RESET: this deletes all " + n + " entr" + (n === 1 ? "y" : "ies") + " and starts numbering over at #1. It cannot be undone.\n\nType CLEAR PARADE to confirm.");
+  if (t === null) return;
+  if (t.trim() !== "CLEAR PARADE") { alert("Nothing was cleared. You must type CLEAR PARADE exactly."); return; }
+  const r = await sb.rpc("parade_reset", { p_pin: pin });
+  if (r.error) { alert("Couldn't clear. Check signal and try again."); return; }
+  lastSaved = null;
+  await loadAll();
+  alert("Cleared. The next check-in will be #1.");
 }
 async function setCurrent(id) {
   const pin = await ensurePin();
