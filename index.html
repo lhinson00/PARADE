@@ -55,6 +55,7 @@ textarea.field{height:auto;min-height:70px;padding:10px 12px;font-size:16px}
 .catbtn.c-Commercial{background:#faeeda;color:#633806}
 .catbtn.c-Civic{background:#e1f5ee;color:#085041}
 .catbtn.c-CivicYouth{background:#faece7;color:#712b13}
+.catbtn.c-None{background:#f1efe8;color:#444441;grid-column:1/-1;height:50px}
 .catbtn.sel{border-color:#1b1b1a}
 .supick{background:#fff;border:1px solid #e2e0d8;border-radius:12px;padding:10px 10px 2px;margin-bottom:14px}
 .suhit{display:block;width:100%;text-align:left;background:#f4f3ef;border:1px solid #e2e0d8;border-radius:10px;padding:10px 12px;margin:0 0 8px;color:#1b1b1a}
@@ -193,7 +194,7 @@ const CONFIG = {
   title: "2026 Lewis County Christmas Parade",
   theme: "A Coat of Many Colors Christmas",
   host: "Hosted by South Central Area Fair",
-  categories: ["Religious", "Commercial", "Civic", "Civic Youth"],
+  categories: ["Religious", "Commercial", "Civic", "Civic Youth", "None"],
   noteOptions: ["Live music", "Choir singing", "Walking group", "Dancers", "Horses", "Tractor", "Fire truck", "Classic car", "First year in parade"]
 };
 
@@ -213,7 +214,7 @@ function esc(s) {
   });
 }
 function catKey(c) { return String(c || "").replace(/\s+/g, ""); }
-function badge(c) { return '<span class="badge cat-' + catKey(c) + '">' + esc(c) + "</span>"; }
+function badge(c) { if (c === "None") return ""; return '<span class="badge cat-' + catKey(c) + '">' + esc(c) + "</span>"; }
 function uuid() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, function (c) {
@@ -406,7 +407,7 @@ function drawSignupResults() {
 function pickSignup(s2) {
   pickedSignup = s2;
   document.getElementById("nm").value = s2.name;
-  ciCat = s2.category || null;
+  ciCat = s2.category || "None";
   drawCats();
   const parts = [];
   if (s2.note) parts.push(s2.note);
@@ -417,7 +418,6 @@ function pickSignup(s2) {
   document.getElementById("sq").value = "";
   clearErr();
   drawSignupResults();
-  if (!ciCat) document.getElementById("cierr").textContent = "This sign-up didn't pick a category. Tap one before saving.";
 }
 function clearPicked() {
   pickedSignup = null;
@@ -596,7 +596,7 @@ function showTV() {
     '<div class="tv-count"><span id="tv-count"></span><br><span class="conn wait">Connecting</span></div></div>' +
     '<div class="tv-main"><div class="tv-now" id="tv-now"></div><div class="tv-side"><div class="tv-label" style="color:#a9a79e">On deck</div><div class="deck" id="tv-deck"></div>' +
     '<div class="tv-label" style="color:#a9a79e">Lineup</div><div class="lineup" id="tv-lineup"></div></div></div>' +
-    '<div class="tv-foot">' + CONFIG.categories.map(function (c) {
+    '<div class="tv-foot">' + CONFIG.categories.filter(function (c) { return c !== "None"; }).map(function (c) {
       return '<span><span class="sw" style="background:var(--' + { Religious: "rel", Commercial: "com", Civic: "civ", "Civic Youth": "you" }[c] + ')"></span>' + esc(c) + "</span>";
     }).join("") + '<span class="grow"></span>' +
     '<button class="ctlbtn" id="tv-back">Back</button><button class="ctlbtn go" id="tv-go">Next</button>' +
@@ -652,7 +652,7 @@ function renderTV() {
   document.getElementById("tv-lineup").innerHTML = win.map(function (e, i) {
     const gi = start + i;
     const cls = gi < idx ? "done" : gi === idx ? "cur" : "";
-    return '<div class="' + cls + '">#' + esc(e.entry_no) + " " + esc(e.name) + " &middot; " + esc(e.category) + "</div>";
+    return '<div class="' + cls + '">#' + esc(e.entry_no) + " " + esc(e.name) + (e.category === "None" ? "" : " &middot; " + esc(e.category)) + "</div>";
   }).join("");
 }
 function fitName() {}
